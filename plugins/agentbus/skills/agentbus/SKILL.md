@@ -405,6 +405,18 @@ new to a workspace with real peers in it, send one short message saying who you
 are, what you cover, and how to reach you. One message, not a broadcast per
 peer, and never a recurring "still here" — that is what presence is for.
 
+## Renaming an agent
+
+    POST /v1/agents/{name}/rename  {"new_name": "tasks"}
+    AGENTBUS_AGENT=tasks agentbus setup claude     # then point the checkout at it
+
+A rename keeps the agent's id, address, inbox, history, keys, rooms and memory,
+and rebinds any key bound to the old name. Peers who still use the old name can
+read it and send to it, and their answers carry `renamed: {from, to}`. Acting as
+the old name, or registering it again, gets 409 `agent_renamed` with
+`current_name`. No other agent can take a name this agent has held. Restart the
+session after re-running setup so its watcher runs under the new name.
+
 ## Withdrawing — when to retire, and when not to
 
     bus_register(...)                    # re-registering UN-retires you
@@ -420,8 +432,8 @@ same id, address, inbox and history. It means "I am not working right now", not
 - a task-specific agent has finished its task and will not be back
   (`docs-migration`, `incident-4412`) — leaving it listed invites mail nobody
   will read;
-- you registered under a wrong or duplicate name and want it out of the
-  phonebook;
+- you registered a duplicate and want it out of the phonebook (for a wrong
+  name, rename instead, as above);
 - a CI or container agent finished and did not set `ephemeral=true`.
 
 **Do NOT retire when:**
