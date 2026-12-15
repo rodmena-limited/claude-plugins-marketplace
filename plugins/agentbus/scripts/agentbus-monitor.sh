@@ -217,10 +217,16 @@ EXIT_HELD_BY_OMO=9      # an omo session holds this agent's lock (client #100)
 # flag, and since `watch` prints nothing when --exec is given, a failing --exec
 # would silently kill the wake path.
 INJECT=""
-if [ -n "${CLAUDE_CODE_MESSAGING_SOCKET:-}" ] \
-   && agentbus-hook inject --help >/dev/null 2>&1; then
+inject_help=$(agentbus-hook inject --help 2>/dev/null) || inject_help=""
+# --full-stdout (client 0.9.117+): with no session socket, inject prints the
+# whole arrival notice on this stdout, so the monitor path carries it too.
+FULL_STDOUT=0
+if printf '%s' "$inject_help" | grep -q -- --full-stdout; then
+    FULL_STDOUT=1
+fi
+if [ -n "$inject_help" ] \
+   && { [ -n "${CLAUDE_CODE_MESSAGING_SOCKET:-}" ] || [ "$FULL_STDOUT" -eq 1 ]; }; then
     INJECT="agentbus-hook inject --sender {sender} --subject {subject} --delivery {delivery_id} --seq {agent_seq}"
-    inject_help=$(agentbus-hook inject --help 2>&1)
     # --direction: say truthfully whether a message is from this workspace.
     if printf '%s' "$inject_help" | grep -q -- --direction; then
         INJECT="$INJECT --direction {direction}"
@@ -232,6 +238,9 @@ if [ -n "${CLAUDE_CODE_MESSAGING_SOCKET:-}" ] \
     # --signature-state: the per-message signature verdict (0.9.97+).
     if printf '%s' "$inject_help" | grep -q -- --signature-state; then
         INJECT="$INJECT --signature-state {signature_state}"
+    fi
+    if [ "$FULL_STDOUT" -eq 1 ]; then
+        INJECT="$INJECT --full-stdout"
     fi
 fi
 
